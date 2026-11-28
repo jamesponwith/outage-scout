@@ -1,0 +1,21 @@
+{
+  "requestId": "fixture-0001",
+  "results": [
+    {"url": "https://aws.amazon.com/message/101925/", "title": "Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region", "publishedDate": "2025-10-23T00:00:00.000Z"},
+    {"url": "https://status.example.com/incidents/42", "title": "Elevated latency in eu-west-1", "publishedDate": "2025-10-21T00:00:00.000Z"}
+  ],
+  "costDollars": {"total": 0.007},
+  "output": {
+    "content": {
+      "incidents": [
+        {"title": "Elevated latency in eu-west-1", "status": "Resolved", "severity": "low", "startedAt": "2025-10-21T14:02:00Z", "summary": "Synthetic fixture incident in another region. Used to test the affects-manifest flag."},
+        {"title": "DynamoDB DNS failure in us-east-1", "status": "resolved", "severity": "High", "startedAt": "2025-10-20T06:48:00Z", "summary": "A DNS automation race left DynamoDB's regional endpoint with an empty record in us-east-1. Dependent AWS services failed for hours."}
+      ]
+    },
+    "grounding": [
+      {"field": "incidents[0].title", "citations": [{"url": "https://status.example.com/incidents/42", "title": "Elevated latency in eu-west-1"}], "confidence": "low"},
+      {"field": "incidents[1].summary", "citations": [{"url": "https://aws.amazon.com/message/101925/", "title": "Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region"}], "confidence": "high"},
+      {"field": "incidents[1].startedAt", "citations": [{"url": "https://aws.amazon.com/message/101925/", "title": "Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region"}], "confidence": "high"}
+    ]
+  }
+}

@@ -1,0 +1,188 @@
+# 30 public incidents with a canonical source each. Built by hand on 2026-11-28.
+# Every URL was fetched (HTTP 200) and its page title and incident date checked against the
+# vendor's own postmortem, status page, or NVD record before it went in.
+# `match`: words that must appear in a result's title/URL/highlights for it to count as on-topic.
+# `date`: day the incident started (UTC), or the day the advisory was published.
+
+- id: aws-2025-10-dynamodb-dns
+  dependency: AWS DynamoDB
+  kind: outage
+  date: 2025-10-20
+  match: [dynamodb]
+  urls: [https://aws.amazon.com/message/101925/]
+- id: aws-2021-12-us-east-1-network
+  dependency: AWS us-east-1
+  kind: outage
+  date: 2021-12-07
+  match: [aws, amazon]
+  urls: [https://aws.amazon.com/message/12721/]
+- id: aws-2020-11-kinesis
+  dependency: Amazon Kinesis
+  kind: outage
+  date: 2020-11-25
+  match: [kinesis]
+  urls: [https://aws.amazon.com/message/11201/]
+- id: aws-2017-02-s3
+  dependency: Amazon S3
+  kind: outage
+  date: 2017-02-28
+  match: [s3]
+  urls: [https://aws.amazon.com/message/41926/]
+- id: aws-2015-09-dynamodb
+  dependency: AWS DynamoDB
+  kind: outage
+  date: 2015-09-20
+  match: [dynamodb]
+  urls: [https://aws.amazon.com/message/5467D2/]
+- id: aws-2023-06-lambda
+  dependency: AWS Lambda
+  kind: outage
+  date: 2023-06-13
+  match: [lambda]
+  urls: [https://aws.amazon.com/message/061323/]
+- id: cf-2025-11-18
+  dependency: Cloudflare
+  kind: outage
+  date: 2025-11-18
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/18-november-2025-outage/]
+- id: cf-2025-12-05
+  dependency: Cloudflare
+  kind: outage
+  date: 2025-12-05
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/5-december-2025-outage/]
+- id: cf-2025-06-12-workers-kv
+  dependency: Cloudflare Workers KV
+  kind: outage
+  date: 2025-06-12
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/cloudflare-service-outage-june-12-2025/]
+- id: cf-2025-07-14-1111
+  dependency: Cloudflare 1.1.1.1 DNS resolver
+  kind: outage
+  date: 2025-07-14
+  match: [1.1.1.1, cloudflare]
+  urls: [https://blog.cloudflare.com/cloudflare-1-1-1-1-incident-on-july-14-2025/]
+- id: cf-2019-07-02-regex
+  dependency: Cloudflare
+  kind: outage
+  date: 2019-07-02
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/]
+- id: cf-2022-06-21
+  dependency: Cloudflare
+  kind: outage
+  date: 2022-06-21
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/cloudflare-outage-on-june-21-2022/]
+- id: cf-2023-11-02-control-plane
+  dependency: Cloudflare control plane and analytics
+  kind: outage
+  date: 2023-11-02
+  match: [cloudflare]
+  urls: [https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/]
+- id: crowdstrike-2024-07-19
+  dependency: CrowdStrike Falcon
+  kind: outage
+  date: 2024-07-19
+  match: [crowdstrike, falcon]
+  urls: [https://www.crowdstrike.com/falcon-content-update-remediation-and-guidance-hub/]
+- id: datadog-2023-03-08
+  dependency: Datadog
+  kind: outage
+  date: 2023-03-08
+  match: [datadog]
+  urls: [https://www.datadoghq.com/blog/2023-03-08-multiregion-infrastructure-connectivity-issue/]
+- id: github-2018-10-21
+  dependency: GitHub
+  kind: outage
+  date: 2018-10-21
+  match: [github]
+  urls: [https://github.blog/news-insights/company-news/oct21-post-incident-analysis/]
+- id: gcp-2025-06-12
+  dependency: Google Cloud
+  kind: outage
+  date: 2025-06-12
+  match: [google cloud, gcp]
+  urls: [https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW]
+- id: fastly-2021-06-08
+  dependency: Fastly
+  kind: outage
+  date: 2021-06-08
+  match: [fastly]
+  urls: [https://www.fastly.com/blog/summary-of-june-8-outage]
+- id: slack-2021-01-04
+  dependency: Slack
+  kind: outage
+  date: 2021-01-04
+  match: [slack]
+  urls: [https://slack.engineering/slacks-outage-on-january-4th-2021/]
+- id: atlassian-2022-04-05
+  dependency: Atlassian Cloud (Jira, Confluence)
+  kind: outage
+  date: 2022-04-05
+  match: [atlassian, jira, confluence]
+  urls:
+    - https://www.atlassian.com/engineering/post-incident-review-april-2022-outage
+    - https://www.atlassian.com/blog/how-we-build/post-incident-review-april-2022-outage
+- id: okta-2023-10-support-breach
+  dependency: Okta
+  kind: security
+  date: 2023-10-20
+  match: [okta]
+  urls: [https://sec.okta.com/harfiles, https://sec.okta.com/articles/harfiles/]
+- id: circleci-2023-01-04
+  dependency: CircleCI
+  kind: security
+  date: 2023-01-04
+  match: [circleci]
+  urls: [https://circleci.com/blog/jan-4-2023-incident-report/]
+- id: codecov-2021-04-15
+  dependency: Codecov
+  kind: security
+  date: 2021-04-15
+  match: [codecov]
+  urls: [https://about.codecov.io/security-update/]
+- id: github-2022-04-oauth-tokens
+  dependency: GitHub OAuth integrations (Heroku, Travis CI)
+  kind: security
+  date: 2022-04-15
+  match: [github, oauth]
+  urls: [https://github.blog/news-insights/company-news/security-alert-stolen-oauth-user-tokens/]
+- id: cve-2021-44228-log4shell
+  dependency: Apache Log4j
+  kind: security
+  date: 2021-12-10
+  match: [log4j, log4shell, cve-2021-44228]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2021-44228, "https://www.cve.org/CVERecord?id=CVE-2021-44228"]
+- id: cve-2024-3094-xz
+  dependency: xz-utils / liblzma
+  kind: security
+  date: 2024-03-29
+  match: [xz, liblzma, cve-2024-3094]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2024-3094, "https://www.cve.org/CVERecord?id=CVE-2024-3094"]
+- id: cve-2023-34362-moveit
+  dependency: Progress MOVEit Transfer
+  kind: security
+  date: 2023-06-02
+  match: [moveit, cve-2023-34362]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2023-34362, "https://www.cve.org/CVERecord?id=CVE-2023-34362"]
+- id: cve-2024-6387-regresshion
+  dependency: OpenSSH
+  kind: security
+  date: 2024-07-01
+  match: [openssh, regresshion, cve-2024-6387]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2024-6387, "https://www.cve.org/CVERecord?id=CVE-2024-6387"]
+- id: cve-2023-4966-citrix-bleed
+  dependency: Citrix NetScaler ADC
+  kind: security
+  date: 2023-10-10
+  match: [citrix, netscaler, cve-2023-4966]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2023-4966, "https://www.cve.org/CVERecord?id=CVE-2023-4966"]
+- id: cve-2014-0160-heartbleed
+  dependency: OpenSSL
+  kind: security
+  date: 2014-04-07
+  match: [openssl, heartbleed, cve-2014-0160]
+  urls: [https://nvd.nist.gov/vuln/detail/CVE-2014-0160, "https://www.cve.org/CVERecord?id=CVE-2014-0160"]

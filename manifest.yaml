@@ -1,0 +1,8 @@
+# The vendors and cloud services a card-authorization service depends on.
+service: card-authorizations
+dependencies:
+  - name: AWS DynamoDB
+    region: us-east-1
+  - name: Cloudflare
+  - name: Datadog
+  - name: GitHub Actions
