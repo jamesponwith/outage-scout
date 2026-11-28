@@ -78,6 +78,9 @@ func dated(r exa.SearchRequest, in Incident) exa.SearchRequest {
 	return r
 }
 
+const dateRule = "Describe only the incident the query names, not other incidents for the same vendor. " +
+	"startedAt is the day it began (or the advisory's publication day) as stated on the page; leave it empty if no page states it."
+
 var dateSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
@@ -88,7 +91,7 @@ var dateSchema = map[string]any{
 }
 
 func req(q, typ string) exa.SearchRequest {
-	return exa.SearchRequest{Query: q, Type: typ, NumResults: 10, Contents: &exa.Contents{Highlights: true}}
+	return exa.SearchRequest{Query: q, Type: typ, Contents: &exa.Contents{Highlights: true}} // numResults defaults to 10
 }
 
 var Strategies = []Strategy{
@@ -101,14 +104,19 @@ var Strategies = []Strategy{
 		return r
 	}},
 	{"auto / NL + dates", func(in Incident) exa.SearchRequest { return dated(req(natural(in), "auto"), in) }},
+	{"auto / official prefix + objective", func(in Incident) exa.SearchRequest {
+		r := req("Prefer a specific primary or official answer page. "+natural(in), "auto")
+		r.Objective = objective(in)
+		return r
+	}},
 	{"auto / NL + objective + schema", func(in Incident) exa.SearchRequest {
 		r := req(natural(in), "auto")
-		r.Objective, r.OutputSchema = objective(in), dateSchema
+		r.Objective, r.OutputSchema, r.SystemPrompt = objective(in), dateSchema, dateRule
 		return r
 	}},
 	{"deep / NL + objective + schema", func(in Incident) exa.SearchRequest {
 		r := req(natural(in), "deep")
-		r.Objective, r.OutputSchema = objective(in), dateSchema
+		r.Objective, r.OutputSchema, r.SystemPrompt = objective(in), dateSchema, dateRule
 		return r
 	}},
 }

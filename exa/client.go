@@ -35,6 +35,7 @@ type SearchRequest struct {
 	IncludeDomains     []string       `json:"includeDomains,omitempty"`
 	Contents           *Contents      `json:"contents,omitempty"`
 	OutputSchema       map[string]any `json:"outputSchema,omitempty"`
+	SystemPrompt       string         `json:"systemPrompt,omitempty"`
 }
 
 type Result struct {

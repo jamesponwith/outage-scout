@@ -1,7 +1,5 @@
 # outage-scout: integration review
 
-<!-- DRAFT. Sections 3 and 4 are filled in from the first live eval run; no numbers until then. -->
-
 ## 1. The customer problem
 
 A card-authorization service depends on a cloud database, a CDN, an observability vendor, and a CI system. When one
@@ -18,6 +16,12 @@ lookback window (`startPublishedDate`). The search sends:
   uptime-marketing pages
 - `contents.highlights`, for evidence
 - an `outputSchema` that returns up to five incidents with title, status, severity, start time, and summary
+- a `systemPrompt` that holds the keep/drop rules (only this dependency, never guess a field), so the rules filter the
+  synthesized output instead of steering retrieval
+
+The query starts with "Prefer a specific primary or official answer page.", which is Exa's own recommended steer for
+questions a primary source should settle. The eval measures whether it helps (section 3). The request leaves
+`numResults` and `category` at their defaults.
 
 **Why `auto` and not `lite`:** `lite` returns a 400 for `outputSchema`, and the brief needs structured fields. **Why
 not `deep`:** the eval measures whether its extra cost and latency pay off on this task (section 3).
@@ -38,20 +42,67 @@ Exa's 10-property cap, and the citations can't be hallucinated.
 
 ## 3. Eval results
 
-<!-- pending live run: table from eval/report.md and 3-5 findings in plain sentences -->
+There are 30 real incidents, each with a hand-checked canonical source (vendor postmortem, status page, or NVD
+record), and 8 query strategies, for 240 calls in total ($1.65). The full table and per-incident ranks are in
+[`eval/report.md`](../eval/report.md).
+
+| Strategy | Recall@10 | Precision@10 | p95 | $/query |
+|---|---|---|---|---|
+| `lite`, keyword | 60% | 92% | 0.4s | $0.004 |
+| `lite`, keyword + date filter | 43% | 97% | 0.4s | $0.004 |
+| `auto`, natural language (± `objective`) | 63% | 89% | 2.2–2.7s | $0.007 |
+| `auto`, NL + date filter | 50% | 97% | 2.9s | $0.007 |
+| `deep`, NL + objective + schema | 67% | 91% | 3.0s | $0.012 |
+
+What it means for the integration:
+
+- **Default to `lite` for watching, and use `auto` only when you need fields extracted.** `lite` comes within one
+  incident of `auto` at 57% of the cost and a sixth of the tail latency.
+- **Don't use hard date filters for incident search.** They cut recall by 13 to 17 points. AWS's postmortem pages
+  carry no `publishedDate` in Exa, so a date window drops the most authoritative source. Filter on the incident
+  date the model extracts instead.
+- **`deep` isn't worth it here.** It found one more incident for 1.7x the cost.
+- **`objective` and the "official page" prefix did nothing measurable** on queries that already ask for an official
+  postmortem.
+- **Most misses are about what counts as canonical.** Exa answers CVE questions with CISA and the vendor's own
+  advisory rather than NVD, which I'd defend as the better answer. That's a golden-set lesson: define canonical as
+  a set of sources, not a single URL.
 
 ## 4. What broke and how it was debugged
 
-<!-- pending live run: real issues only -->
+1. **The first raw API check returned 402 "Payment required".** The Keychain entry holding the key was empty, so
+   the request went out with a blank `x-api-key`. Exa answers that with a 5 KB x402 crypto-payment offer, not a 401,
+   so the first guess was billing. Checking the stored key's length found it. The CLI already refuses to start
+   without a key.
+2. **Old incidents in a 30-day scan.** The first live scan reported a 2023 Datadog outage and the October 2025 AWS
+   outage. `startPublishedDate` filters by page publication date, and recap articles about old outages get published
+   every week. Fix: drop briefs whose extracted `startedAt` is before the window (`scout.InWindow`).
+3. **The same request returned different incident sets.** Three identical scans within three minutes reported 2,
+   then 0, then 1 GitHub Actions incidents. The logs couldn't tell "Exa returned nothing" from "my filter dropped
+   it", so each dependency now logs `returned` and `kept` counts with the `requestId`. Synthesis varies between
+   calls, so a watch loop should union findings across runs rather than trust any single one.
+4. **Canonical sources scored as misses.** The Google Cloud status page came back as `...?authuser=1`. URL
+   normalization now drops query parameters except `id`.
+5. **Wrong timezone on a start time.** For the October 2025 AWS outage, the brief said `2025-10-19T23:48Z`. AWS's
+   postmortem says 11:48 PM PDT, which is 06:48Z on October 20. The model read local time as UTC. I didn't fix it;
+   it's a reason not to page anyone on an extracted timestamp.
+6. **Aggregators instead of status pages.** Live briefs cite host-tracker.com and news recaps more often than
+   githubstatus.com or cloudflarestatus.com. Next step: call `/contents` on each vendor's known status-page URL, and
+   use search for discovery only.
 
 ## 5. Product feedback for Exa, ranked
 
-1. **Snapshot isn't on the Starter plan.** The feature built for reproducible evals isn't available to the developers
-   most likely to be running one: people evaluating Exa before they pay. This eval runs against the live web, so a
-   postmortem that moved since the incident counts as a miss. A small free Snapshot quota, such as the first 100
-   requests, would make vendor bake-offs fairer to Exa.
-2. **429 responses don't document `Retry-After`.** The OpenAPI spec lists only `x-request-id` on 429 responses, so
-   clients have to guess how long to back off. Document the header if it is sent. If it isn't, sending it would stop
-   every integrator from inventing their own backoff.
-3. **No Go SDK.** The OpenAPI spec is good enough to write a client from in an afternoon. A generated Go client from
-   the same spec would save every Go shop that afternoon.
+1. **A missing API key returns 402 with a crypto-payment payload.** Every new integrator whose env var doesn't load
+   hits this first. It reads as a billing problem, not a configuration one. Return 401 "missing API key" when no key
+   is sent, and keep x402 for clients that opt in.
+2. **Official postmortems have no `publishedDate`, and date filters drop them silently.** At least AWS's
+   `/message/` pages are affected. Undated pages vanishing under a date filter is documented, but nothing in the
+   response says how many results were dropped. A `warnings` entry ("N undated results excluded") would have saved
+   an eval run.
+3. **Structured output isn't stable across identical calls.** For alerting, "is this incident real" shouldn't depend
+   on which run you looked at. A determinism or seed option, or a documented expectation, would help.
+4. **Snapshot isn't on the Starter plan.** The feature built for reproducible evals isn't available to the developers
+   most likely to run one: people evaluating Exa before they pay. A small free quota would make bake-offs fairer
+   to Exa.
+5. **429 responses don't document `Retry-After`.** The OpenAPI spec lists only `x-request-id`, so clients have to
+   guess how long to back off. There's also no Go SDK, but the spec was good enough to write a client from.

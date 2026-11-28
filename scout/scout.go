@@ -82,19 +82,21 @@ var IncidentSchema = map[string]any{
 }
 
 func scanRequest(d Dependency, since time.Time) exa.SearchRequest {
-	q := d.Name + " outage, service disruption, or security advisory"
+	// The prefix is Exa's recommended steer toward primary sources (build-with-exa skill).
+	q := "Prefer a specific primary or official answer page. " + d.Name + " outage, service disruption, or security advisory"
 	if d.Region != "" {
 		q += " in " + d.Region
 	}
 	return exa.SearchRequest{
 		Query:              q,
 		Type:               "auto",
-		NumResults:         10,
 		StartPublishedDate: since.UTC().Format(time.RFC3339),
 		Objective: "Rank official status pages, vendor postmortems, and security advisories about incidents affecting " +
 			d.Name + " first; exclude generic how-to articles and uptime-monitor marketing pages. Pull the start time, status, and customer impact.",
 		Contents:     &exa.Contents{Highlights: true},
 		OutputSchema: IncidentSchema,
+		SystemPrompt: "Include only incidents that affected " + d.Name + " itself. Fill startedAt from the page; " +
+			"if the page gives no start time, use its publication date. Never guess a field; omit an incident you cannot support from a page.",
 	}
 }
 
@@ -122,13 +124,30 @@ func Scan(ctx context.Context, c *exa.Client, m *Manifest, since time.Time, para
 			if err != nil {
 				slog.Error("parse briefs", "dependency", d.Name, "requestId", resp.RequestID, "err", err)
 			}
+			kept := InWindow(b, since)
+			slog.Info("dependency briefs", "dependency", d.Name, "requestId", resp.RequestID,
+				"returned", len(b), "kept", len(kept), "results", len(resp.Results))
 			mu.Lock()
-			all = append(all, b...)
+			all = append(all, kept...)
 			mu.Unlock()
 		}()
 	}
 	wg.Wait()
 	return Dedupe(all)
+}
+
+// InWindow drops briefs whose incident started before `since`. startPublishedDate filters by page
+// publication date, so a recap article published this week about a 2023 outage still comes back.
+// Briefs with no parseable start date are kept.
+func InWindow(in []Brief, since time.Time) []Brief {
+	var out []Brief
+	cutoff := since.UTC().Format("2006-01-02")
+	for _, b := range in {
+		if len(b.StartedAt) < 10 || b.StartedAt[:10] >= cutoff { // ISO dates compare lexically
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 var groundingIdx = regexp.MustCompile(`^incidents\[(\d+)\]`)
@@ -191,15 +210,16 @@ func normTitle(s string) string {
 	return strings.Trim(nonAlnum.ReplaceAllString(strings.ToLower(s), " "), " ")
 }
 
-// normURL drops scheme, www., trailing slash and fragment; keeps the query (cve.org ids live there).
+// normURL drops scheme, www., trailing slash, fragment, and query params except `id` (cve.org record ids).
+// Tracking params (?authuser=1, affiliate tags) otherwise make the same page look different.
 func normURL(s string) string {
 	u, err := url.Parse(strings.TrimSpace(s))
 	if err != nil || u.Host == "" {
 		return strings.ToLower(s)
 	}
 	k := strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(strings.ToLower(u.Path), "/")
-	if u.RawQuery != "" {
-		k += "?" + strings.ToLower(u.RawQuery)
+	if id := u.Query().Get("id"); id != "" {
+		k += "?id=" + strings.ToLower(id)
 	}
 	return k
 }
