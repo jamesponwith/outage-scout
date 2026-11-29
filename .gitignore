@@ -1,3 +1,5 @@
 /outage-scout
 .env
 .envrc
+.agents/
+skills-lock.json
