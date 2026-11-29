@@ -16,7 +16,7 @@ cost for each strategy. Results are in [`eval/report.md`](eval/report.md) and th
 export EXA_API_KEY=...            # free Starter plan is enough
 go run . scan --manifest manifest.yaml            # last 7 days, Markdown digest
 go run . scan --since 720h --json                 # last 30 days, JSON briefs
-go run . eval                                     # ~240 calls, about $2; writes eval/report.md
+go run . eval                                     # 240 calls, about $1.65; writes eval/report.md
 go run . eval --only 1,3 --budget 0.50            # a subset of strategies, with a tighter budget
 go test ./...                                     # offline
 ```

@@ -43,30 +43,30 @@ Exa's 10-property cap, and the citations can't be hallucinated.
 ## 3. Eval results
 
 There are 30 real incidents, each with a hand-checked canonical source (vendor postmortem, status page, or NVD
-record), and 8 query strategies, for 240 calls in total ($1.65). The full table and per-incident ranks are in
-[`eval/report.md`](../eval/report.md).
+record), and 8 query strategies, for 240 calls per run ($1.65). The full table and per-incident ranks are in
+[`eval/report.md`](../eval/report.md). Numbers below are from the 2026-11-29 run.
 
 | Strategy | Recall@10 | Precision@10 | p95 | $/query |
 |---|---|---|---|---|
-| `lite`, keyword | 60% | 92% | 0.4s | $0.004 |
-| `lite`, keyword + date filter | 43% | 97% | 0.4s | $0.004 |
-| `auto`, natural language (± `objective`) | 63% | 89% | 2.2–2.7s | $0.007 |
-| `auto`, NL + date filter | 50% | 97% | 2.9s | $0.007 |
-| `deep`, NL + objective + schema | 67% | 91% | 3.0s | $0.012 |
+| `lite`, keyword | 67% | 92% | 0.4s | $0.004 |
+| `lite`, keyword + date filter | 43% | 98% | 0.4s | $0.004 |
+| `auto`, natural language (± `objective`) | 77% | 88–89% | 1.0–4.5s | $0.007 |
+| `auto`, NL + date filter | 50% | 97% | 3.2s | $0.007 |
+| `deep`, NL + objective + schema | 77% | 90% | 3.1s | $0.012 |
 
 What it means for the integration:
 
-- **Default to `lite` for watching, and use `auto` only when you need fields extracted.** `lite` comes within one
-  incident of `auto` at 57% of the cost and a sixth of the tail latency.
-- **Don't use hard date filters for incident search.** They cut recall by 13 to 17 points. AWS's postmortem pages
+- **Default to `lite` for watching; use `auto` when one search must find the source or fill fields.** `lite` got
+  87% of `auto`'s recall at 57% of the cost.
+- **Don't use hard date filters for incident search.** They cut recall by 24 to 27 points. AWS's postmortem pages
   carry no `publishedDate` in Exa, so a date window drops the most authoritative source. Filter on the incident
   date the model extracts instead.
-- **`deep` isn't worth it here.** It found one more incident for 1.7x the cost.
-- **`objective` and the "official page" prefix did nothing measurable** on queries that already ask for an official
-  postmortem.
-- **Most misses are about what counts as canonical.** Exa answers CVE questions with CISA and the vendor's own
-  advisory rather than NVD, which I'd defend as the better answer. That's a golden-set lesson: define canonical as
-  a set of sources, not a single URL.
+- **`deep` isn't worth it here.** It found the same 23 incidents as `auto` for 1.7x the cost.
+- **`objective` did nothing measurable; the "official page" prefix cost two incidents.**
+- **One live run is noisy.** The day before, `auto` scored 63% and `lite` 60%: three incidents flipped as Exa's
+  results changed, one from scorer fix 4 below. Pin with Snapshot or average runs before trusting small gaps.
+- **Most misses are about what counts as canonical.** For CVEs Exa prefers CISA and vendor advisories to NVD, which
+  I'd defend. Define canonical as a set of sources, not one URL.
 
 ## 4. What broke and how it was debugged
 
@@ -86,8 +86,8 @@ What it means for the integration:
 5. **Wrong timezone on a start time.** For the October 2025 AWS outage, the brief said `2025-10-19T23:48Z`. AWS's
    postmortem says 11:48 PM PDT, which is 06:48Z on October 20. The model read local time as UTC. I didn't fix it;
    it's a reason not to page anyone on an extracted timestamp.
-6. **Aggregators instead of status pages.** Live briefs cite host-tracker.com and news recaps more often than
-   githubstatus.com or cloudflarestatus.com. Next step: call `/contents` on each vendor's known status-page URL, and
+6. **Aggregators instead of status pages.** Live briefs cite host-tracker.com and news recaps over vendor status
+   pages. Next step: call `/contents` on each vendor's known status-page URL, and
    use search for discovery only.
 
 ## 5. Product feedback for Exa, ranked
@@ -96,8 +96,8 @@ What it means for the integration:
    hits this first. It reads as a billing problem, not a configuration one. Return 401 "missing API key" when no key
    is sent, and keep x402 for clients that opt in.
 2. **Official postmortems have no `publishedDate`, and date filters drop them silently.** At least AWS's
-   `/message/` pages are affected. Undated pages vanishing under a date filter is documented, but nothing in the
-   response says how many results were dropped. A `warnings` entry ("N undated results excluded") would have saved
+   `/message/` pages are affected. This is documented, but the response doesn't say how many results
+   were dropped. A `warnings` entry ("N undated results excluded") would have saved
    an eval run.
 3. **Structured output isn't stable across identical calls.** For alerting, "is this incident real" shouldn't depend
    on which run you looked at. A determinism or seed option, or a documented expectation, would help.
@@ -105,4 +105,4 @@ What it means for the integration:
    most likely to run one: people evaluating Exa before they pay. A small free quota would make bake-offs fairer
    to Exa.
 5. **429 responses don't document `Retry-After`.** The OpenAPI spec lists only `x-request-id`, so clients have to
-   guess how long to back off. There's also no Go SDK, but the spec was good enough to write a client from.
+   guess how long to back off. There's no Go SDK; the spec was enough to write one.
