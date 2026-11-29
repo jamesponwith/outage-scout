@@ -52,41 +52,59 @@ Recall@10: share of incidents with a canonical source (vendor postmortem, status
 
 S1 = lite / keyword. S2 = lite / keyword + dates. S3 = auto / natural language. S4 = auto / NL + objective. S5 = auto / NL + dates. S6 = auto / official prefix + objective. S7 = auto / NL + objective + schema. S8 = deep / NL + objective + schema. 
 
+## Three runs, 2026-11-29
+
+The table above is the first run. Two more ran about 16 hours later; all three raw reports are in
+[`runs/`](runs/). Means are over the three runs.
+
+| Strategy | Recall@10 hits per run | Mean recall | Mean precision | $/query |
+|---|---|---|---|---|
+| lite / keyword | 20, 20, 20 | 67% | 92% | $0.004 |
+| lite / keyword + dates | 13, 13, 13 | 43% | 97% | $0.004 |
+| auto / natural language | 23, 21, 21 | 72% | 89% | $0.007 |
+| auto / NL + objective | 23, 21, 21 | 72% | 89% | $0.007 |
+| auto / NL + dates | 15, 15, 15 | 50% | 97% | $0.007 |
+| auto / official prefix + objective | 21, 22, 22 | 71% | 90% | $0.007 |
+| auto / NL + objective + schema | 23, 21, 21 | 72% | 89% | $0.007 |
+| deep / NL + objective + schema | 23, 22, 22 | 74% | 91% | $0.012 |
+
 ## Findings
 
-Written by hand after the run on 2026-11-29 (240 calls, $1.65). An earlier run on 2026-11-28 is compared in finding 6.
+Written by hand after the three runs (720 calls, $4.95). An earlier run on 2026-11-28 is compared in finding 6.
 
-1. **`deep` bought nothing here.** It found 23/30 canonical sources, the same as every `auto` variant without date
-   filters, at $0.012 per query against $0.007, with p50 latency of 1.8s against 0.3–1.1s. In the 2026-11-28 run it
-   found one more incident than `auto` (Codecov). This run, `auto` found Codecov too. Use `deep` when one search
-   can't fill the schema, not for recall.
-2. **Hard date filters cost more recall than they bought in precision.** Adding `startPublishedDate`/`endPublishedDate`
-   dropped `lite` from 67% to 43% recall and `auto` from 77% to 50%, while precision rose from about 90% to 97–98%.
-   Three of the hits each strategy lost were AWS postmortems. The AWS pages checked with `/contents` have no
-   `publishedDate`, so a hard date window silently drops the most authoritative source. Filter on the extracted
-   incident date instead (`scout.InWindow` does this).
-3. **`objective` didn't move these queries, and the "official page" prefix slightly hurt.** S3 and S4 differ on one
-   rank (Log4j, 9 vs 10). The prefix (S6) found 21/30 against 23/30, missing Codecov and xz. The natural-language
-   query already asks for "official postmortem, status page report, or advisory", so neither had much to add here.
-4. **`lite` with a plain keyword query is the cheap default, not the best one.** It got 67% recall against 77% for
-   `auto`, at 57% of the price and a p95 of 0.4s against 1.0–4.5s. `auto` found four canonical sources `lite`
-   missed (AWS December 2021, GitHub October 2018, Codecov, Log4j); `lite` found one `auto` missed (MOVEit). For a
-   high-volume watch loop, where a real incident shows up on many pages, `lite` is the right default. Use `auto`
-   when one search has to find the canonical source or fill `outputSchema`.
-5. **Most remaining misses are about what counts as canonical, not about retrieval.** For four of six CVEs, Exa
-   ranked CISA alerts, vendor advisories, and news above NVD. NVD reached the top 10 for Log4j and xz only at ranks
-   3–10. For CrowdStrike it returned the company's own RCA and preliminary review instead of the remediation hub in
-   the golden set, and for AWS October 2025 it returned the `/cn/` locale mirror. The golden set was not widened
-   after seeing results.
-6. **One live run is noisy.** The same harness and golden set, run about 17 hours apart, gave `auto` 63% then 77%
-   and `lite` 60% then 67%. Four incidents went from miss to hit for `auto`. One was a harness fix: the scorer now
-   ignores tracking parameters, so the Google Cloud status page with `?authuser=1` counts. The other three (Codecov,
-   Log4j, xz) came from changes in what Exa returned. Before treating a difference of one to three incidents as
-   real, pin the index with Snapshot or average several runs. 2026-11-28 recall: `lite` 60%, `lite` + dates 43%,
-   `auto` 63%, `auto` + dates 50%, official prefix 63%, `deep` 67%.
+1. **`deep` isn't worth it for recall.** It averaged 74% against 72% for `auto`, two more hits across three runs,
+   at $0.012 per query against $0.007 and p50 latency of 1.8–2.5s. Use `deep` when one search can't fill the
+   schema.
+2. **Hard date filters cost more recall than they bought in precision, in every run.** Adding
+   `startPublishedDate`/`endPublishedDate` dropped `lite` from 67% to 43% and `auto` from 72% to 50% (means), while
+   precision rose from about 90% to 97%. Three of the hits each strategy lost, every run, were AWS postmortems. The
+   AWS pages checked with `/contents` have no `publishedDate`, so a hard date window silently drops the most
+   authoritative source. Filter on the extracted incident date instead (`scout.InWindow` does this).
+3. **Neither `objective` nor the "official page" prefix moved these queries.** S3 and S4 had the same recall in all
+   three runs. The prefix (S6) averaged 71% against 72%: it lost two incidents in the first run and gained one in
+   the other two, which is noise (finding 6). The natural-language query already asks for "official postmortem,
+   status page report, or advisory", so neither had much to add.
+4. **`lite` with a plain keyword query is the cheap, stable default.** It found the same 20/30 in every run (67%)
+   against a mean of 72% for `auto`: 93% of `auto`'s recall at 57% of the price, with a p95 of 0.4s. `auto` found
+   AWS December 2021, GitHub October 2018, and Log4j in every run where `lite` didn't; `lite` found MOVEit and xz,
+   which `auto` mostly missed. For a high-volume watch loop, where a real incident shows up on many pages, `lite`
+   is the right default. Use `auto` when one search has to find the canonical source or fill `outputSchema`.
+5. **Most remaining misses are about what counts as canonical, not about retrieval.** For most CVEs, Exa ranked
+   CISA alerts, vendor advisories, and news above NVD. NVD reached the top 10 for Log4j under `auto` and `deep` in
+   every run, at ranks 2–10. For CrowdStrike it returned the company's own RCA and preliminary review instead of the
+   remediation hub in the golden set, and for AWS October 2025 it returned the `/cn/` locale mirror. The golden set
+   was not widened after seeing results.
+6. **Results move between runs, so small gaps are noise.** On the same day, `lite` and both date-filtered strategies
+   returned the same hits every run, while unfiltered `auto` and `deep` moved by one or two incidents (Codecov, xz).
+   Across days the swing was larger: the 2026-11-28 run gave `auto` 63% and `lite` 60%. One of the four incidents
+   that flipped was a harness fix (the scorer now ignores tracking parameters, so the Google Cloud status page with
+   `?authuser=1` counts); the other three came from changes in what Exa returned. Treat gaps of one or two incidents
+   between `auto` variants as noise; the `lite`-versus-`auto` gap and the date-filter cost held in every run.
+   2026-11-28 recall: `lite` 60%, `lite` + dates 43%, `auto` 63%, `auto` + dates 50%, official prefix 63%,
+   `deep` 67%.
 
 **Limits.**
-- Start-date accuracy (27/30 for `auto`, 30/30 for `deep`) is inflated, because every eval query includes the
+- Start-date accuracy (27–28/30 for `auto`, 30/30 for `deep`) is inflated, because every eval query includes the
   incident date.
 - Precision is a keyword-and-date rubric, not human judgment.
 - The eval ran on the live web, not pinned with Snapshot (finding 6).

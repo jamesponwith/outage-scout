@@ -44,27 +44,27 @@ Exa's 10-property cap, and the citations can't be hallucinated.
 
 There are 30 real incidents, each with a hand-checked canonical source (vendor postmortem, status page, or NVD
 record), and 8 query strategies, for 240 calls per run ($1.65). The full table and per-incident ranks are in
-[`eval/report.md`](../eval/report.md). Numbers below are from the 2026-11-29 run.
+[`eval/report.md`](../eval/report.md). Numbers below are means of three runs on 2026-11-29.
 
 | Strategy | Recall@10 | Precision@10 | p95 | $/query |
 |---|---|---|---|---|
 | `lite`, keyword | 67% | 92% | 0.4s | $0.004 |
-| `lite`, keyword + date filter | 43% | 98% | 0.4s | $0.004 |
-| `auto`, natural language (± `objective`) | 77% | 88–89% | 1.0–4.5s | $0.007 |
-| `auto`, NL + date filter | 50% | 97% | 3.2s | $0.007 |
-| `deep`, NL + objective + schema | 77% | 90% | 3.1s | $0.012 |
+| `lite`, keyword + date filter | 43% | 97% | 0.4–1.4s | $0.004 |
+| `auto`, natural language (± `objective`) | 72% | 89% | 0.4–4.5s | $0.007 |
+| `auto`, NL + date filter | 50% | 97% | 1.4–3.2s | $0.007 |
+| `deep`, NL + objective + schema | 74% | 91% | 3.1–5.9s | $0.012 |
 
 What it means for the integration:
 
 - **Default to `lite` for watching; use `auto` when one search must find the source or fill fields.** `lite` got
-  87% of `auto`'s recall at 57% of the cost.
-- **Don't use hard date filters for incident search.** They cut recall by 24 to 27 points. AWS's postmortem pages
+  93% of `auto`'s recall at 57% of the cost, and found the same incidents every run.
+- **Don't use hard date filters for incident search.** They cut recall by 20 to 27 points in every run. AWS's postmortem pages
   carry no `publishedDate` in Exa, so a date window drops the most authoritative source. Filter on the incident
   date the model extracts instead.
-- **`deep` isn't worth it here.** It found the same 23 incidents as `auto` for 1.7x the cost.
-- **`objective` did nothing measurable; the "official page" prefix cost two incidents.**
-- **One live run is noisy.** The day before, `auto` scored 63% and `lite` 60%: three incidents flipped as Exa's
-  results changed, one from scorer fix 4 below. Pin with Snapshot or average runs before trusting small gaps.
+- **`deep` isn't worth it here.** It averaged two points more recall than `auto` for 1.7x the cost.
+- **`objective` and the "official page" prefix did nothing measurable.**
+- **One live run is noisy.** Same-day runs moved `auto` by up to two incidents; the day before, it scored 63%
+  (three flips from Exa's results, one from scorer fix 4 below). Pin with Snapshot or average runs.
 - **Most misses are about what counts as canonical.** For CVEs Exa prefers CISA and vendor advisories to NVD, which
   I'd defend. Define canonical as a set of sources, not one URL.
 
